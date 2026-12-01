@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://brianffranck.github.io/BrianFFranck/"><img src="assets/hero.svg" width="100%" alt="BRIAN.LAB: Brian Franck, also known as Atlas, BSc student in Computational Biomedicine &amp; AI at Universidade Lusófona. A web of fine strands that pinch together at bright knots; each of six public projects is one bundle running from its tag through the network: Iris, rPPG vitals, hemodynamics, ECG audit, myocardium and the CachyOS rice. The projects light up one after another. Click to open the interactive map." /></a>
+<img src="assets/hero.svg" width="100%" alt="BRIAN.LAB: Brian Franck, also known as Atlas, BSc student in Computational Biomedicine &amp; AI at Universidade Lusófona. A web of fine strands that pinch together at bright knots; each of six public projects is one bundle running from its tag through the network: Iris, rPPG vitals, hemodynamics, ECG audit, myocardium and the CachyOS rice. The projects light up one after another." />
 
 </div>
 
