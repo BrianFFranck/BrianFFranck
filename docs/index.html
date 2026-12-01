@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brian Franck · BRIAN.LAB</title>
+<meta name="description" content="Brian Franck (Atlas), BSc Computational Biomedicine &amp; AI. An interactive map of my public projects.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;600&display=swap">
+<style>
+/* Layout: a black HUD plate. The strand network fills the plate; project tags sit at the tips of the fans; a thin readout below shows the selected project. */
+:root {
+  --bg: #000000;
+  --ink: #e6eef2;        /* strands and text */
+  --muted: #6b7f88;
+  --line: #1b2529;
+  --tag: #5ad1e0;        /* the cyan data tags */
+  --hud: "Jura", "Rajdhani", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body { margin: 0; }
+body {
+  color: var(--ink); font-family: var(--hud); font-size: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 36px;
+}
+.plate { max-width: 1240px; margin: 0 auto; border: 1px solid var(--line); background: var(--bg); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+canvas { display: block; width: 100%; cursor: crosshair; touch-action: manipulation; }
+canvas.pointing { cursor: pointer; }
+
+.meta-narrow { display: none; padding: 14px 18px 0; font-family: var(--mono); font-size: 11px; color: var(--muted); line-height: 1.8; letter-spacing: .04em; }
+.meta-narrow b { color: var(--ink); font-weight: 400; }
+@media (max-width: 759px) { .meta-narrow { display: block; } }
+
+.tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 18px 0; align-items: center; }
+.tags .lab { font-size: 11px; letter-spacing: .24em; color: var(--muted); margin-right: 4px; }
+.tag {
+  font: 500 12px var(--mono); letter-spacing: .06em; color: var(--tag);
+  background: transparent; border: 1px solid color-mix(in srgb, var(--tag) 45%, transparent);
+  padding: 6px 10px; cursor: pointer; border-radius: 0;
+}
+.tag:hover { border-color: var(--tag); }
+.tag[aria-pressed="true"] { background: var(--tag); color: #000; border-color: var(--tag); }
+.tag:focus-visible, .auto:focus-visible, .open:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+.auto {
+  margin-left: auto; font: 400 11px var(--mono); letter-spacing: .16em; color: var(--muted);
+  background: none; border: 1px dashed var(--line); padding: 6px 10px; cursor: pointer;
+}
+.auto[aria-pressed="true"] { color: var(--tag); border-color: color-mix(in srgb, var(--tag) 40%, transparent); }
+
+.readout {
+  margin: 16px 18px 18px; border-top: 1px solid var(--line); padding-top: 18px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, .95fr); gap: 18px 34px;
+}
+.readout > div { min-width: 0; }
+.readout.swap > div { animation: rin .45s cubic-bezier(.2,.7,.2,1) both; }
+.readout.swap > div:nth-child(2) { animation-delay: .05s; } .readout.swap > div:nth-child(3) { animation-delay: .1s; }
+@keyframes rin { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .readout.swap > div { animation: none; } }
+.code { font: 400 11px var(--mono); color: var(--muted); letter-spacing: .08em; margin-bottom: 10px; }
+.code b { display: inline-block; background: var(--tag); color: #000; font-weight: 600; padding: 1px 6px; margin-right: 8px; }
+.rname { margin: 0 0 6px; font-size: 26px; font-weight: 400; letter-spacing: .14em; text-wrap: balance; }
+.field { font-size: 12px; letter-spacing: .2em; color: var(--muted); }
+.state { margin-top: 12px; display: inline-flex; gap: 8px; align-items: center; font: 600 11px var(--mono); letter-spacing: .16em; color: var(--tag); }
+.state i { width: 6px; height: 6px; background: var(--tag); animation: blink 2.2s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+.desc { margin: 0 0 14px; font-size: 14.5px; line-height: 1.65; max-width: 64ch; }
+.flow { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font: 400 11px var(--mono); color: var(--muted); }
+.flow span { border: 1px solid var(--line); padding: 2px 7px; color: var(--ink); }
+.flow span.io { color: var(--tag); border-color: color-mix(in srgb, var(--tag) 40%, transparent); }
+.kv { display: grid; gap: 4px; margin-bottom: 12px; }
+.kv span { font-size: 10.5px; letter-spacing: .24em; color: var(--muted); }
+.kv strong { font: 400 12.5px var(--mono); line-height: 1.5; }
+.open { display: inline-block; font: 600 12px var(--mono); letter-spacing: .12em; color: #000; background: var(--tag); padding: 8px 12px; text-decoration: none; }
+.note { font: 400 11px var(--mono); color: var(--muted); line-height: 1.5; margin-top: 10px; }
+@media (max-width: 900px) { .readout { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .state i { animation: none; } }
+</style>
+</head>
+<body>
+
+<main class="plate">
+  <h1 class="sr">Brian Franck, also known as Atlas. BSc student in Computational Biomedicine and AI at Universidade Lusófona.</h1>
+  <canvas id="net" role="img" aria-label="A dense web of fine strands that pinch together at bright knots. Six fans of strands sweep in from the left, each ending in a cyan tag naming one public project: Iris, rPPG vitals, hemodynamics, ECG audit, myocardium and the CachyOS rice."></canvas>
+
+  <div class="meta-narrow">
+    <div>ROLE&nbsp;&nbsp;— <b>BSc STUDENT</b></div>
+    <div>PROGRAM&nbsp;&nbsp;— <b>COMPUTATIONAL BIOMEDICINE &amp; AI</b></div>
+    <div>SCHOOL&nbsp;&nbsp;— <b>UNIVERSIDADE LUSÓFONA</b></div>
+  </div>
+
+  <div class="tags" role="group" aria-label="Public projects">
+    <span class="lab">STRINGS</span>
+    <div id="tags" style="display:contents"></div>
+    <button class="auto" id="auto" type="button" aria-pressed="true">AUTO TOUR</button>
+  </div>
+
+  <section class="readout" id="readout" aria-live="polite">
+    <div>
+      <div class="code"><b id="r-tag"></b><span id="r-path"></span></div>
+      <h2 class="rname" id="r-name"></h2>
+      <div class="field" id="r-field"></div>
+      <div class="state"><i></i><span id="r-state"></span></div>
+    </div>
+    <div>
+      <p class="desc" id="r-desc"></p>
+      <div class="flow" id="r-flow"></div>
+    </div>
+    <div>
+      <div class="kv"><span>STACK</span><strong id="r-stack"></strong></div>
+      <div class="kv"><span id="r-k2"></span><strong id="r-v2"></strong></div>
+      <a class="open" id="r-link" href="#" target="_blank" rel="noopener">OPEN REPO ↗</a>
+      <div class="note" id="r-note"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const TAG = "#5ad1e0", INK = "230,238,242", MUTED = "#6b7f88";
+  const HUD = "Jura, Rajdhani, 'Segoe UI', sans-serif", MONO = "'JetBrains Mono', ui-monospace, monospace";
+
+  // Public GitHub repos only. Each one is a fan of strands ending in its tag.
+  const P = [
+    { tag: "IRIS", code: "QWK 0.88", fig: "9,022 SLIDES", path: "BrianFFranck/IRIS", name: "IRIS", field: "MEDICAL AI · PATHOLOGY", state: "BUILDING",
+      input: "prostate biopsy", output: "ISUP grade + heatmap", steps: ["tissue mask", "tiles at 20×", "Hibou-B features", "gated attention MIL"],
+      desc: "An AI that grades prostate biopsies and shows where it looked. Each gigapixel slide becomes a bag of thousands of tiles, and attention-based multiple instance learning finds the ones that drive the grade, with a focus on the ISUP 1 vs 2 boundary.",
+      stack: "PyTorch · Hibou-B · ABMIL", k2: "BEST RUN SO FAR", v2: "val QWK 0.88 ± 0.01 on 9,022 PANDA slides",
+      note: "Early R&D, validation numbers. Not a medical device.", link: "https://github.com/BrianFFranck/IRIS" },
+    { tag: "rPPG VITALS", code: "HR · BR", fig: "POS", path: "BrianFFranck/rppg-vitals", name: "rPPG VITALS", field: "VITAL SIGNS", state: "SHIPPED",
+      input: "webcam video", output: "heart + breathing rate", steps: ["face landmarks", "forehead + cheeks", "POS pulse signal", "spectral peak"],
+      desc: "Heart rate and breathing rate from an ordinary webcam. Every heartbeat changes skin colour slightly. MediaPipe tracks the face, the skin regions give a colour signal per frame, POS turns it into a pulse and the spectrum peak gives beats per minute.",
+      stack: "Python · MediaPipe · Streamlit", k2: "TYPE", v2: "personal project, live app",
+      note: "Not a medical device.", link: "https://github.com/BrianFFranck/rppg-vitals" },
+    { tag: "HEMODYNAMICS", code: "MAP · 5 SRC", fig: "1 ROW / SURGERY", path: "ciencia-dados-Hospital-Saude-projeto-2", name: "HEMODYNAMICS", field: "CLINICAL DATA", state: "SHIPPED",
+      input: "perioperative records", output: "MAP stability", steps: ["merge 5 sources", "one row per surgery", "MAP metrics", "6 figures"],
+      desc: "Merges five pseudonymised perioperative sources (patients, surgeries, lab results and two monitoring blocks) into one analytic row per surgery, then measures how stable mean arterial pressure stays during the operation.",
+      stack: "pandas · NumPy · seaborn", k2: "GROUP PROJECT", v2: "Caso #2 · Ciência de Dados para a Saúde",
+      note: "", link: "https://github.com/BrianFFranck/ciencia-dados-Hospital-Saude-projeto-2" },
+    { tag: "ECG AUDIT", code: "CASO #1", fig: "QUALITY REPORT", path: "BrianFFranck/ecg-data-audit", name: "ECG AUDIT", field: "BIOSIGNALS", state: "SHIPPED",
+      input: "ECG record metadata", output: "audited dataset", steps: ["validate columns", "missing-value audit", "clean + derive", "quality report"],
+      desc: "A reproducible pipeline that audits and prepares clinical ECG record metadata. It checks the required columns, maps what is missing, and writes a prepared dataset with a quality summary. Bad input stops it with a clear error.",
+      stack: "Python · pandas · NumPy", k2: "GROUP PROJECT", v2: "Caso #1 · data audit and preparation",
+      note: "", link: "https://github.com/BrianFFranck/ecg-data-audit" },
+    { tag: "MYOCARDIUM", code: "5,000+ CELLS", fig: "O(n²) → GRID", path: "BrianFFranck/myocardium-histology-network", name: "MYOCARDIUM", field: "PATHOLOGY", state: "SHIPPED",
+      input: "H&E cell map", output: "spatial cell network", steps: ["64×64 px windows", "cell morphology", "grid spatial hashing", "BFS clusters + hubs"],
+      desc: "A myocardial histology pipeline: morphology for every cell from local pixel windows, then a spatial network of cells. Grid-based spatial hashing replaces the all-pairs O(n²) search, so the graph scales to slides with 5,000+ cells.",
+      stack: "pure Python · NumPy · Pillow", k2: "GROUP PROJECT", v2: "Programação para as Biociências II",
+      note: "", link: "https://github.com/BrianFFranck/myocardium-histology-network" },
+    { tag: "CACHYOS RICE", code: "KDE · 5 DESKTOPS", fig: "GLSL · QML", path: "BrianFFranck/CatchyOs-Rice", name: "CACHYOS RICE", field: "LINUX · DESKTOP", state: "SHIPPED",
+      input: "CachyOS + KDE Plasma 6", output: "5 haunted desktops", steps: ["living wallpapers", "ink-bleed transitions", "spiral window close", "one-command install"],
+      desc: "A Junji Ito themed rice for CachyOS and KDE Plasma 6: five living horror desktops, ink-bleed transitions between them, a spiral window-close effect, and a one-command install.",
+      stack: "GLSL · QML · Python · Shell", k2: "TYPE", v2: "personal project",
+      note: "", link: "https://github.com/BrianFFranck/CatchyOs-Rice" },
+  ];
+
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const cv = document.getElementById("net"), ctx = cv.getContext("2d");
+  const st = document.createElement("canvas"), sx = st.getContext("2d");
+  const bk = document.createElement("canvas"), bx = bk.getContext("2d"), fr = document.createElement("canvas"), fx = fr.getContext("2d");
+  const M = 28; // margin so the depth layers can drift without showing an edge
+  let stain = null, stainT = 0, reveal = 0, par = { x: 0, y: 0, tx: 0, ty: 0 };
+  let W = 0, H = 0, dpr = 1, wide = true, circles = [], fans = [], tips = [], tagRects = [], homes = [];
+
+  function seeded(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const ink = a => `rgba(${INK},${a})`;
+
+  // ---------- the web: knots where bundles of strands pinch together ----------
+  let chains = [], knots = [];
+  function scatter(rnd, box, d, tries = 5000) {
+    const out = [];
+    for (let t = 0; t < tries; t++) {
+      const x = box[0] + rnd() * (box[2] - box[0]), y = box[1] + rnd() * (box[3] - box[1]);
+      if (out.every(k => (k.x - x) ** 2 + (k.y - y) ** 2 > d * d)) out.push({ x, y });
+    }
+    return out;
+  }
+  function linksOf(ks, k) {
+    const seen = new Set(), links = [];
+    ks.forEach((a, i) => {
+      ks.map((b, j) => [j, (a.x - b.x) ** 2 + (a.y - b.y) ** 2]).filter(([j]) => j !== i).sort((p, q) => p[1] - q[1]).slice(0, k)
+        .forEach(([j]) => { const key = i < j ? i + "-" + j : j + "-" + i; if (!seen.has(key)) { seen.add(key); links.push([i, j]); } });
+    });
+    return links;
+  }
+  // One strand from A to B that bulges sideways: many of them make a spindle that pinches at both knots.
+  function span(rnd, A, B, spread, out, steps = 16) {
+    const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const o = (rnd() - .5) * 2 * spread * len, o2 = o * (.6 + rnd() * .6);
+    const c1 = { x: A.x + dx * .3 + nx * o, y: A.y + dy * .3 + ny * o }, c2 = { x: A.x + dx * .7 + nx * o2, y: A.y + dy * .7 + ny * o2 };
+    for (let k = out.length ? 1 : 0; k <= steps; k++) {
+      const t = k / steps, m = 1 - t;
+      out.push({ x: m*m*m*A.x + 3*m*m*t*c1.x + 3*m*t*t*c2.x + t*t*t*B.x, y: m*m*m*A.y + 3*m*m*t*c1.y + 3*m*t*t*c2.y + t*t*t*B.y });
+    }
+    return out;
+  }
+
+  function build() {
+    const rr = cv.getBoundingClientRect();
+    W = Math.round(rr.width); wide = W >= 760;
+    H = Math.round(wide ? Math.min(720, Math.max(440, W * .56)) : Math.max(640, W * 1.65));
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    for (const c of [cv, st]) { c.width = W * dpr; c.height = H * dpr; }
+    for (const c of [bk, fr]) { c.width = (W + 2 * M) * dpr; c.height = (H + 2 * M) * dpr; }
+    cv.style.height = H + "px";
+    const rnd = seeded(5);
+    const unit = wide ? H : Math.min(W * 1.05, H * .62);
+
+    knots = scatter(rnd, [W * (wide ? .46 : .44), wide ? H * .04 : 110, W * 1.04, H * 1.02], unit * (wide ? .16 : .17));
+    links = linksOf(knots, 3);
+
+    const tx = wide ? [.30, .25, .33, .27, .31, .38] : [.30, .26, .32, .27, .31, .29];
+    tips = P.map((_, j) => ({ x: W * tx[j], y: wide ? H * (.22 + .68 * j / 5) : H * (.2 + .72 * j / 5) }));
+
+    // Each project's path: from its tag, hop rightward through 4 knots.
+    chains = tips.map((tp, j) => {
+      const ch = [];
+      let cur = tp;
+      for (let hop = 0; hop < 4; hop++) {
+        let cands = knots.map((k, i) => [i, k]).filter(([i, k]) => k.x > cur.x + unit * .06 && k.x < W - 20 && k.y > 16 && k.y < H - 16 && !ch.includes(i));
+        const near = cands.filter(([, k]) => Math.hypot(k.x - cur.x, k.y - cur.y) < unit * (wide ? .42 : .34));
+        if (ch.length) cands = near; else if (near.length) cands = near;
+        if (!cands.length) {
+          if (!ch.length) { let bi = 0, bd = 1e12; knots.forEach((k, i) => { const d = (k.x - cur.x) ** 2 + (k.y - cur.y) ** 2; if (d < bd) { bd = d; bi = i; } }); ch.push(bi); }
+          break;
+        }
+        cands.sort((a, b) => (Math.hypot(a[1].x - cur.x, (a[1].y - cur.y) * 1.5) - Math.hypot(b[1].x - cur.x, (b[1].y - cur.y) * 1.5)));
+        const pick = cands[Math.min(cands.length - 1, Math.floor(rnd() * (hop ? 2.4 : 1.6)))][0];
+        ch.push(pick); cur = knots[pick];
+      }
+      return ch;
+    });
+    homes = chains.map(ch => ch[ch.length - 1]);
+
+    // Project strands: continuous from the tag through every knot of its path.
+    fans = P.map((_, j) => {
+      const out = [], pts0 = [tips[j], ...chains[j].map(i => knots[i])];
+      for (let s = 0; s < (wide ? 60 : 42); s++) {
+        const pts = [];
+        for (let h = 0; h < pts0.length - 1; h++) {
+          const B = h === pts0.length - 2 ? pts0[h + 1] : { x: pts0[h + 1].x + (rnd() - .5) * 3, y: pts0[h + 1].y + (rnd() - .5) * 3 };
+          span(rnd, pts.length ? pts[pts.length - 1] : pts0[0], B, h ? .16 : .1, pts);
+        }
+        // a few strands carry on past the last knot and fray out
+        if (rnd() < .5) { const L = pts[pts.length - 1], a = (rnd() - .5) * 1.6, d = unit * (.08 + rnd() * .14); span(rnd, L, { x: L.x + Math.cos(a) * d, y: L.y + Math.sin(a) * d }, .2, pts, 8); }
+        out.push({ pts, a: .06 + rnd() * .07 });
+      }
+      return out;
+    });
+    drawStatic(rnd, unit);
+    drawDepth(seeded(31), unit);
+    stain = null; lastActive = -1;
+    if (booted) render(performance.now());
+  }
+  let booted = false;
+  let links = [];
+
+  function poly(c, pts) { c.beginPath(); c.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y); c.stroke(); }
+
+  function webLayer(c, rnd, ks, ls, unit, strength, colour) {
+    const S = (a, w = .6) => { c.strokeStyle = colour; c.globalAlpha = a * strength; c.lineWidth = w; };
+    c.lineCap = "round"; c.lineJoin = "round";
+    for (const [i, j] of ls) {
+      const A = ks[i], B = ks[j], n = 14 + Math.floor(rnd() * 18), spread = .08 + rnd() * .22;
+      for (let s = 0; s < n; s++) { S(.05 + rnd() * .09, .5 + rnd() * .3); poly(c, span(rnd, A, B, spread, [])); }
+    }
+    // loose dendrites fraying out of each knot
+    for (const K of ks) for (let s = 0; s < 9; s++) {
+      const a = rnd() * 6.283, d = unit * (.06 + rnd() * .16);
+      S(.04 + rnd() * .08, .5); poly(c, span(rnd, K, { x: K.x + Math.cos(a) * d, y: K.y + Math.sin(a) * d }, .25, []));
+    }
+  }
+
+  function drawStatic(rnd, unit) {
+    const c = sx; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalAlpha = 1; c.clearRect(0, 0, W, H);
+    const g = c.createLinearGradient(W * .22, 0, W, 0);
+    g.addColorStop(0, "rgb(90,209,224)"); g.addColorStop(.42, "rgb(230,238,242)"); g.addColorStop(1, "rgb(200,234,150)");
+    webLayer(c, rnd, knots, links, unit, 1, g);
+    for (const fan of fans) for (const s of fan) { c.strokeStyle = g; c.globalAlpha = s.a; c.lineWidth = .6; poly(c, s.pts); }
+    // the knots themselves: a hot point where strands converge
+    for (const K of knots) {
+      c.globalAlpha = .9; c.fillStyle = "#e6eef2"; c.beginPath(); c.arc(K.x, K.y, 1.6, 0, 6.283); c.fill();
+      c.globalAlpha = .12; c.beginPath(); c.arc(K.x, K.y, 4.5, 0, 6.283); c.fill();
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < (wide ? 36 : 20); i++) {
+      const x = W * (.45 + rnd() * .55), y = rnd() * H, z = 2 + rnd() * 2.5;
+      c.fillStyle = rnd() < .4 ? "rgba(90,209,224,.6)" : "rgba(200,212,218,.4)"; c.fillRect(x, y, z, z);
+    }
+    hud(c);
+  }
+
+  function hud(c) {
+    c.textAlign = "left"; c.textBaseline = "alphabetic"; c.globalAlpha = 1;
+    const lx = wide ? W * .035 : 14;
+    c.font = `400 ${wide ? 10.5 : 9.5}px ${MONO}`; c.fillStyle = "rgba(90,209,224,.85)";
+    c.fillText("BRIAN.LAB", lx, wide ? 40 : 28);
+    c.font = `300 ${wide ? 34 : 24}px ${HUD}`; c.fillStyle = ink(.95);
+    if ("letterSpacing" in c) c.letterSpacing = wide ? "7px" : "4px";
+    c.fillText("BRIAN FRANCK", lx - 2, wide ? 80 : 58);
+    if ("letterSpacing" in c) c.letterSpacing = "0px";
+    c.font = `400 ${wide ? 10.5 : 9.5}px ${MONO}`; c.fillStyle = MUTED;
+    c.fillText("AKA ATLAS   ·   BIO → AI   ·   LISBON", lx, wide ? 102 : 76);
+    if (wide) {
+      c.font = `400 10px ${MONO}`; c.fillStyle = MUTED; c.fillText("SIGNAL", lx, H * .3 - 8);
+      c.font = `400 22px ${HUD}`; c.fillStyle = ink(.9);
+      c.fillText(String(P.length).padStart(2, "0"), lx, H * .3 + 82); c.fillText("01", lx + 92, H * .3 + 82);
+      c.font = `400 10px ${MONO}`; c.fillStyle = MUTED;
+      c.fillText("PUBLIC REPOS", lx, H * .3 + 98); c.fillText("BUILDING", lx + 92, H * .3 + 98);
+      c.font = `400 11px ${MONO}`;
+      [["ROLE", "BSc STUDENT"], ["PROGRAM", "COMPUTATIONAL BIOMEDICINE & AI"], ["SCHOOL", "UNIVERSIDADE LUSÓFONA"]].forEach(([k, v], i) => {
+        const y = H - 70 + i * 17; c.fillStyle = MUTED; c.fillText(k, lx, y); c.fillStyle = ink(.9); c.fillText(v, lx + 70, y);
+      });
+    }
+
+  }
+
+  // Out-of-focus planes: a deeper, blurred web behind and a few long soft strands in front.
+  function drawDepth(rnd, unit) {
+    const tmp = document.createElement("canvas"); tmp.width = bk.width; tmp.height = bk.height;
+    for (const [dst, blur, front] of [[bx, wide ? 1.8 : 1.3, false], [fx, wide ? 5 : 3.5, true]]) {
+      const c = tmp.getContext("2d");
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W + 2 * M, H + 2 * M); c.globalAlpha = 1; c.translate(M, M);
+      if (!front) {
+        const ks = scatter(rnd, [-40, -40, W + 40, H + 40], unit * .24);
+        webLayer(c, rnd, ks, linksOf(ks, 2), unit, .45, "rgb(205,225,232)");
+      } else {
+        c.strokeStyle = "rgb(205,225,232)"; c.lineCap = "round";
+        for (const [A, B] of [[{ x: W * .55, y: H + 30 }, { x: W + 30, y: H * .55 }], [{ x: W * .7, y: -30 }, { x: W + 30, y: H * .25 }]])
+          for (let s = 0; s < 18; s++) { c.globalAlpha = .05 + rnd() * .06; c.lineWidth = 1 + rnd(); poly(c, span(rnd, A, B, .25, [])); }
+      }
+      dst.setTransform(1, 0, 0, 1, 0, 0); dst.clearRect(0, 0, bk.width, bk.height);
+      try { dst.filter = `blur(${blur * dpr}px)`; } catch (e) {}
+      dst.drawImage(tmp, 0, 0);
+      try { dst.filter = "none"; } catch (e) {}
+    }
+  }
+
+  // Ambient signals on all fans, plus a denser stream on the active one.
+  const amb = Array.from({ length: 26 }, (_, i) => ({ f: i % P.length, s: 0, t: Math.random(), v: .002 + Math.random() * .003 }));
+  const hot = Array.from({ length: 22 }, () => ({ s: 0, t: Math.random(), v: .004 + Math.random() * .005 }));
+  function pick(o) { o.s = Math.floor(Math.random() * 10000); }
+  amb.forEach(o => pick(o, o.f));
+  function at(pts, t) { t = Math.min(1, Math.max(0, t)); const p = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(p)), u = p - i; return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * u, y: pts[i].y + (pts[i + 1].y - pts[i].y) * u }; }
+
+  // Interaction
+  let pinned = null, hover = null, auto = !reduce, autoIdx = 0, autoClock = 0, shown = null, lastActive = -1;
+  const active = () => hover ?? pinned ?? (auto ? autoIdx : 0);
+  const tagWrap = document.getElementById("tags");
+  const tagBtns = P.map((p, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "tag"; b.textContent = p.tag; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", () => pin(pinned === i ? null : i));
+    b.addEventListener("mouseenter", () => hover = i); b.addEventListener("mouseleave", () => hover = null);
+    b.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const n = (i + (e.key === "ArrowRight" ? 1 : P.length - 1)) % P.length; tagBtns[n].focus(); pin(n); } });
+    tagWrap.appendChild(b); return b;
+  });
+  const autoBtn = document.getElementById("auto");
+  autoBtn.setAttribute("aria-pressed", String(auto));
+  autoBtn.addEventListener("click", () => { auto = !auto; autoBtn.setAttribute("aria-pressed", String(auto)); if (auto) { pinned = null; autoClock = 0; } sync(); });
+  function pin(i) { pinned = i; if (i !== null) { auto = false; autoBtn.setAttribute("aria-pressed", "false"); } sync(); }
+  function sync() { tagBtns.forEach((b, j) => b.setAttribute("aria-pressed", String(pinned === j))); }
+
+  function hit(mx, my) {
+    for (let i = 0; i < tagRects.length; i++) { const r = tagRects[i]; if (r && mx >= r.x - 4 && mx <= r.x + r.w + 4 && my >= r.y - 4 && my <= r.y + r.h + 4) return i; }
+    let best = null, bd = 100;
+    fans.forEach((fan, i) => { for (const s of fan) for (let k = 0; k < s.pts.length; k += 3) { const p = s.pts[k], d = (p.x - mx) ** 2 + (p.y - my) ** 2; if (d < bd) { bd = d; best = i; } } });
+    return best;
+  }
+  const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener("pointermove", e => { const [mx, my] = local(e); par.tx = mx / W * 2 - 1; par.ty = my / H * 2 - 1; if (e.pointerType === "touch") return; hover = hit(...local(e)); cv.classList.toggle("pointing", hover !== null); });
+  cv.addEventListener("pointerleave", () => { par.tx = par.ty = 0; hover = null; cv.classList.remove("pointing"); });
+  cv.addEventListener("click", e => { const i = hit(...local(e)); if (i !== null) pin(i); else if (pinned !== null) pin(null); });
+
+  const $ = id => document.getElementById(id);
+  function readout(i) {
+    const p = P[i], ro = $("readout");
+    ro.classList.remove("swap"); void ro.offsetWidth; ro.classList.add("swap");
+    $("r-tag").textContent = String(i + 1).padStart(2, "0") + " / " + String(P.length).padStart(2, "0"); $("r-path").textContent = p.path;
+    $("r-name").textContent = p.name; $("r-field").textContent = p.field; $("r-state").textContent = p.state;
+    $("r-desc").textContent = p.desc;
+    const f = $("r-flow"); f.innerHTML = "";
+    [[p.input, 1], ...p.steps.map(s => [s, 0]), [p.output, 1]].forEach(([t, io], j) => { if (j) f.append("→"); const s = document.createElement("span"); s.textContent = t; if (io) s.className = "io"; f.append(s); });
+    $("r-stack").textContent = p.stack; $("r-k2").textContent = p.k2; $("r-v2").textContent = p.v2;
+    $("r-link").href = p.link; $("r-note").textContent = p.note;
+  }
+
+  let last = performance.now(), clock = 0;
+  function render(now) {
+    const dt = Math.max(0, Math.min(50, now - last)); last = Math.max(last, now); clock += dt;
+    if (auto && hover === null && pinned === null) { autoClock += dt; if (autoClock > 5000) { autoClock = 0; autoIdx = (autoIdx + 1) % P.length; } }
+    const A = active();
+    if (A !== shown) { shown = A; readout(A); }
+    if (A !== lastActive) { lastActive = A; stainT = 0; hot.forEach(o => { pick(o, A); o.t = Math.random() * .3; }); }
+    stainT = Math.min(1, stainT + dt / 500);
+    reveal = reduce ? 1 : Math.min(1, reveal + dt / 2400);
+    const k = 1 - Math.pow(.001, dt / 1000);
+    par.x += (par.tx - par.x) * k * 2.5; par.y += (par.ty - par.y) * k * 2.5;
+    const dx = reduce ? 0 : Math.sin(clock / 7000) * 3, dy = reduce ? 0 : Math.cos(clock / 9000) * 2;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(bk, -M - par.x * 7 + dx, -M - par.y * 5 + dy, W + 2 * M, H + 2 * M);
+    ctx.drawImage(st, 0, 0, W, H);
+    ctx.lineCap = "round";
+    if (wide) {
+      const lx = W * .035, by = H * .3 + 34, tw = 170;
+      ctx.strokeStyle = "rgba(90,209,224,.9)"; ctx.lineWidth = 1.3; ctx.beginPath();
+      for (let x = 0; x <= tw; x += 2) {
+        const ph = ((x + (reduce ? 0 : clock * .05)) % 85) / 85;
+        let y = Math.sin(ph * 6.283 * 2) * 1.5;
+        if (ph > .40 && ph < .44) y -= 6; if (ph > .46 && ph < .5) y += (ph - .46) < .02 ? -26 : 12; if (ph > .62 && ph < .74) y -= 6 * Math.sin((ph - .62) / .12 * Math.PI);
+        x ? ctx.lineTo(lx + x, by + y) : ctx.moveTo(lx + x, by + y);
+      }
+      ctx.stroke();
+    }
+
+    // ambient signals
+    if (!reduce) for (const o of amb) {
+      o.t += o.v * dt / 16; if (o.t > 1) { o.t = 0; o.f = Math.floor(Math.random() * P.length); pick(o, o.f); }
+      const q = at(fans[o.f][o.s % fans[o.f].length].pts, o.t); ctx.fillStyle = ink(.7); ctx.fillRect(q.x - 1, q.y - 1, 2, 2);
+    }
+
+    // focus: dim everything, then redraw the active fan and its home cell bright
+    ctx.fillStyle = "rgba(0,0,0,.26)"; ctx.fillRect(0, 0, W, H);
+    const fan = fans[A], tp0 = tips[A], endK = knots[homes[A]];
+    const fg = ctx.createLinearGradient(tp0.x, 0, endK.x, 0);
+    fg.addColorStop(0, "rgba(90,209,224,.5)"); fg.addColorStop(1, "rgba(90,209,224,.22)");
+    ctx.strokeStyle = fg; ctx.lineWidth = .75;
+    for (const s of fan) poly(ctx, s.pts);
+    // the knots on this project's path light up one after another
+    ctx.globalCompositeOperation = "lighter";
+    const e = stainT * (2 - stainT);
+    chains[A].forEach((ki, h) => {
+      const K = knots[ki], on = Math.min(1, Math.max(0, stainT * 4 - h * .6)), pulse = reduce ? 1 : .75 + .25 * Math.sin(clock / 400 - h);
+      const rg = ctx.createRadialGradient(K.x, K.y, 0, K.x, K.y, 26);
+      rg.addColorStop(0, `rgba(90,209,224,${.45 * on * pulse})`); rg.addColorStop(1, "rgba(90,209,224,0)");
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(K.x, K.y, 26, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = `rgba(90,209,224,${.8 * on})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(K.x, K.y, 6 + h * 0, 0, 6.283); ctx.stroke();
+    });
+    // signals running down the active fan into its cell
+    for (const o of hot) {
+      if (!reduce) { o.t += o.v * dt / 16; if (o.t > 1) { o.t = 0; pick(o, A); } }
+      const pts = fan[o.s % fan.length].pts;
+      for (let k = 0; k < 7; k++) {
+        const t = Math.max(0, o.t - k * .012), q = at(pts, t);
+        ctx.fillStyle = k ? `rgba(90,209,224,${.5 * (1 - k / 7)})` : "#ffffff";
+        ctx.beginPath(); ctx.arc(q.x, q.y, k ? 1.4 : 1.9, 0, 6.283); ctx.fill();
+      }
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.drawImage(fr, -M + par.x * 16 - dx * 2, -M + par.y * 11 - dy * 2, W + 2 * M, H + 2 * M);
+
+    // first load: the tissue develops from left to right, like a slide coming into focus
+    if (reveal < 1) {
+      const ez = 1 - Math.pow(1 - reveal, 3), rx = -160 + (W + 320) * ez;
+      const mg = ctx.createLinearGradient(rx - 140, 0, rx, 0);
+      mg.addColorStop(0, "rgba(0,0,0,0)"); mg.addColorStop(1, "rgba(0,0,0,1)");
+      ctx.fillStyle = mg; ctx.fillRect(rx - 140, 0, 140, H); ctx.fillStyle = "#000"; ctx.fillRect(rx, 0, W, H);
+      ctx.fillStyle = "rgba(90,209,224,.35)"; ctx.fillRect(rx - 1, 0, 1, H);
+    }
+    const revealX = reveal >= 1 ? 1e9 : -160 + (W + 320) * (1 - Math.pow(1 - reveal, 3)) - 60;
+    ctx.textBaseline = "middle"; ctx.textAlign = "left";
+
+    // project tags at the fan tips
+    tagRects = [];
+    P.forEach((p, i) => {
+      const tp = tips[i], on = i === A;
+      ctx.font = `600 ${wide ? 11.5 : 10.5}px ${MONO}`;
+      const w = ctx.measureText(p.tag).width + 14, h = 20;
+      const x = Math.max(6, tp.x - w - 14), y = tp.y - h / 2;
+      tagRects[i] = { x, y, w, h };
+      if (x > revealX) return;
+      // leader from tag to the fan's root
+      ctx.strokeStyle = on ? TAG : "rgba(90,209,224,.45)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x + w, tp.y); ctx.lineTo(tp.x - 4, tp.y); ctx.stroke();
+      ctx.beginPath(); ctx.arc(tp.x, tp.y, on ? 3.4 : 2.6, 0, 6.283); ctx.fillStyle = "#000"; ctx.fill(); ctx.stroke();
+      if (on) { ctx.beginPath(); ctx.arc(tp.x, tp.y, 1.4, 0, 6.283); ctx.fillStyle = "#fff"; ctx.fill(); }
+      // the tag: outlined at rest, filled when its fan is active
+      if (on) { ctx.fillStyle = TAG; ctx.fillRect(x, y, w, h); }
+      else { ctx.fillStyle = "rgba(0,0,0,.75)"; ctx.fillRect(x, y, w, h); ctx.strokeStyle = "rgba(90,209,224,.55)"; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1); }
+      ctx.fillStyle = on ? "#000" : "rgba(90,209,224,.92)"; ctx.fillText(p.tag, x + 7, y + h / 2 + .5);
+      ctx.font = `400 ${wide ? 10.5 : 9.5}px ${MONO}`; ctx.fillStyle = on ? "rgba(230,238,242,.85)" : "rgba(107,127,136,.9)";
+      ctx.fillText(String(i + 1).padStart(2, "0") + "  ·  " + p.code, x, y + h + 12);
+    });
+
+  }
+  function frame(now) { render(now); requestAnimationFrame(frame); }
+
+  build();
+  booted = true;
+  new ResizeObserver(() => { if (Math.round(cv.getBoundingClientRect().width) !== W) build(); }).observe(cv);
+  if (document.fonts) document.fonts.ready.then(build);
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>

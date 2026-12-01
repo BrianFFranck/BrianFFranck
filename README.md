@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/hero.svg" width="100%" alt="BRIAN.LAB: Brian Franck, also known as Atlas, with a neural network passing signals from BIO to AI. BSc student in Computational Biomedicine &amp; AI at Universidade Lusófona. Now building Iris, a Gleason grading AI." />
+<a href="https://brianffranck.github.io/BrianFFranck/"><img src="assets/hero.svg" width="100%" alt="BRIAN.LAB: Brian Franck, also known as Atlas, BSc student in Computational Biomedicine &amp; AI at Universidade Lusófona. A web of fine strands that pinch together at bright knots; each of six public projects is one bundle running from its tag through the network: Iris, rPPG vitals, hemodynamics, ECG audit, myocardium and the CachyOS rice. The projects light up one after another. Click to open the interactive map." /></a>
 
 </div>
 
@@ -76,12 +76,6 @@
 </details>
 
 <br/>
-
-<div align="center">
-
-<img src="assets/rppg.svg" width="100%" alt="Project 02, rPPG vitals, a personal project: heart rate and breathing rate from an ordinary webcam. MediaPipe tracks the face, the forehead and cheeks give a mean skin colour per frame, POS turns it into a pulse signal and the spectrum peak gives beats per minute. Illustration with example values; not a medical device." />
-
-</div>
 
 <div align="center">
 
