@@ -62,8 +62,7 @@
 <text x="118" y="276" font-size="13" fill="#d6e4ec" text-anchor="start" font-weight="400" letter-spacing="0">Hibou-B vs ResNet-50, judged with the rule fixed on 2026-11-17: passes all three parts. Only the</text>
 <text x="118" y="294" font-size="13" fill="#d6e4ec" text-anchor="start" font-weight="400" letter-spacing="0">encoder changed (same slides, folds, tiles and settings; checked that both runs score the same…</text>
 <text x="30" y="320" font-size="11" fill="#22d3ee" text-anchor="start" font-weight="700" letter-spacing="1.5">NEXT</text>
-<text x="118" y="320" font-size="13" fill="#d6e4ec" text-anchor="start" font-weight="400" letter-spacing="0">Class weighting (inverse grade frequency): no real change, 17 of 125 GG2 (2026-11-13). The problem</text>
-<text x="118" y="338" font-size="13" fill="#d6e4ec" text-anchor="start" font-weight="400" letter-spacing="0">is the judging, not the weighting. Correction (2026-12-27): not tested after all, the weights…</text>
+<text x="118" y="320" font-size="13" fill="#d6e4ec" text-anchor="start" font-weight="400" letter-spacing="0">Ordinal or regression loss instead of cross-entropy</text>
 <rect x="30" y="358" width="164" height="46" rx="3" fill="#0a121a" stroke="#a3e635"/>
 <path d="M172 381 l5 5 l9 -10" fill="none" stroke="#a3e635" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="42" y="378" font-size="13" fill="#d6e4ec" text-anchor="start" font-weight="700" letter-spacing="0.8">DATA + TILES</text>
